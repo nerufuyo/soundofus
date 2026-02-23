@@ -1,85 +1,29 @@
 mod db;
 mod error;
 mod handlers;
+mod middleware;
 mod models;
 mod routes;
+mod worker;
 
-use std::{net::SocketAddr, sync::Arc, time::Duration};
+use std::{net::SocketAddr, time::Duration};
 
-use tokio::sync::Mutex;
 use tower::ServiceBuilder;
 use tower_http::{
     compression::CompressionLayer,
+    timeout::TimeoutLayer,
     trace::TraceLayer,
 };
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
-// ---------------------------------------------------------------------------
-// Simple in-memory rate limiter
-// ---------------------------------------------------------------------------
-
-/// Very simple sliding-window rate limiter state.
-/// In production you would use Redis or a proper middleware crate.
-#[derive(Clone)]
-struct RateLimiterState {
-    /// (timestamp, count) — resets every `window` seconds.
-    inner: Arc<Mutex<(std::time::Instant, u64)>>,
-    max_requests: u64,
-    window: Duration,
-}
-
-impl RateLimiterState {
-    fn new(max_requests: u64, window: Duration) -> Self {
-        Self {
-            inner: Arc::new(Mutex::new((std::time::Instant::now(), 0))),
-            max_requests,
-            window,
-        }
-    }
-
-    async fn check(&self) -> bool {
-        let mut guard = self.inner.lock().await;
-        let (ref mut start, ref mut count) = *guard;
-
-        if start.elapsed() > self.window {
-            *start = std::time::Instant::now();
-            *count = 1;
-            return true;
-        }
-
-        if *count >= self.max_requests {
-            return false;
-        }
-
-        *count += 1;
-        true
-    }
-}
-
-/// Axum middleware layer for rate limiting.
-async fn rate_limit_middleware(
-    axum::extract::State(limiter): axum::extract::State<RateLimiterState>,
-    req: axum::http::Request<axum::body::Body>,
-    next: axum::middleware::Next,
-) -> axum::response::Response {
-    if !limiter.check().await {
-        return (
-            axum::http::StatusCode::TOO_MANY_REQUESTS,
-            "Rate limit exceeded. Please try again shortly.",
-        )
-            .into_response();
-    }
-    next.run(req).await
-}
-
-use axum::response::IntoResponse;
+use crate::middleware::RateLimiter;
 
 #[tokio::main]
 async fn main() {
-    // Load .env (silently ignore if missing, e.g. in production)
+    // Load .env (ignore if missing — production may use real env vars)
     let _ = dotenvy::dotenv();
 
-    // Tracing / logging
+    // Tracing
     tracing_subscriber::registry()
         .with(
             tracing_subscriber::EnvFilter::try_from_default_env()
@@ -88,42 +32,57 @@ async fn main() {
         .with(tracing_subscriber::fmt::layer())
         .init();
 
-    // Configuration
-    let database_url =
-        std::env::var("DATABASE_URL").expect("DATABASE_URL must be set");
+    // Config
+    let database_url = std::env::var("DATABASE_URL").expect("DATABASE_URL must be set");
     let port: u16 = std::env::var("PORT")
         .unwrap_or_else(|_| "3000".into())
         .parse()
         .expect("PORT must be a valid u16");
 
-    // Database
+    // Database pool
     let pool = db::create_pool(&database_url)
         .await
         .expect("Failed to connect to database");
 
-    // Run migrations on startup
+    // Run migration
     db::run_migrations(&pool)
         .await
         .expect("Failed to run database migrations");
 
-    tracing::info!("Database connected and migrations applied");
+    tracing::info!("Database connected · migrations applied");
 
-    // Rate limiter: 100 requests per 60 seconds (global)
-    let limiter = RateLimiterState::new(100, Duration::from_secs(60));
+    // Spawn background cleanup worker
+    worker::spawn_cleanup_worker(pool.clone());
+    tracing::info!("Background cleanup worker started");
 
-    // Build router with middleware
+    // Global rate limiter: 60 requests per minute per IP
+    let limiter = RateLimiter::new(60, Duration::from_secs(60));
+
+    // Spawn periodic limiter cleanup every 5 min
+    {
+        let limiter_clone = limiter.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(Duration::from_secs(300)).await;
+                limiter_clone.cleanup().await;
+            }
+        });
+    }
+
+    // Build app
     let app = routes::create_router(pool)
         .layer(
             ServiceBuilder::new()
                 .layer(TraceLayer::new_for_http())
                 .layer(CompressionLayer::new())
+                .layer(TimeoutLayer::new(Duration::from_secs(30)))
                 .layer(axum::middleware::from_fn_with_state(
-                    limiter.clone(),
-                    rate_limit_middleware,
+                    limiter,
+                    middleware::rate_limit_middleware,
                 )),
         );
 
-    // Bind and serve
+    // Serve
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
     tracing::info!("Listening on http://{addr}");
 
@@ -131,7 +90,10 @@ async fn main() {
         .await
         .expect("Failed to bind address");
 
-    axum::serve(listener, app)
-        .await
-        .expect("Server error");
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await
+    .expect("Server error");
 }

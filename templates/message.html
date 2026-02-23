@@ -3,12 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>🎵 A song for {{ receiver_name }}</title>
+    <title>🎵 Someone sent you a song</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎵</text></svg>">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        /* ---- Theme variables ---- */
+        :root { --bg1: #0f0c29; --bg2: #302b63; --bg3: #24243e; --accent: #6c63ff; }
+        .theme-sunset { --bg1: #1a0a2e; --bg2: #6b2fa0; --bg3: #e94560; --accent: #e94560; }
+        .theme-ocean  { --bg1: #0a192f; --bg2: #0d3b66; --bg3: #1a936f; --accent: #1a936f; }
+        .theme-rose   { --bg1: #2b0a3d; --bg2: #6b2fa0; --bg3: #ff6b9d; --accent: #ff6b9d; }
+
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            background: linear-gradient(135deg, var(--bg1), var(--bg2), var(--bg3));
             color: #fff;
             min-height: 100vh;
             display: flex;
@@ -17,41 +25,35 @@
             padding: 2rem 1rem;
         }
         .card {
-            width: 100%;
-            max-width: 560px;
+            width: 100%; max-width: 560px;
             background: rgba(255,255,255,0.06);
             border-radius: 16px;
-            backdrop-filter: blur(12px);
+            backdrop-filter: blur(14px);
             border: 1px solid rgba(255,255,255,0.1);
             overflow: hidden;
         }
         .card-header {
-            padding: 2rem 2rem 1rem;
+            padding: 2rem 2rem 0.5rem;
             text-align: center;
         }
-        .card-header h1 {
-            font-size: 1.75rem;
-            margin-bottom: 0.25rem;
+        .card-header h1 { font-size: 1.6rem; }
+        .card-header .anon {
+            color: #aaa; font-size: 0.9rem; margin-top: 0.25rem;
         }
-        .card-header .from {
-            color: #aaa;
-            font-size: 0.95rem;
-        }
-        .message-body {
+        .msg {
             padding: 1rem 2rem 1.5rem;
-            font-size: 1.05rem;
-            line-height: 1.6;
+            font-size: 1.05rem; line-height: 1.65;
             color: #e0e0e0;
-            white-space: pre-wrap;
-            word-wrap: break-word;
+            white-space: pre-wrap; word-wrap: break-word;
         }
-        .embed-container {
-            padding: 0 2rem 2rem;
+        .embed { padding: 0 2rem 1.5rem; }
+        .embed iframe {
+            width: 100%; border-radius: 12px; border: none;
         }
-        .embed-container iframe {
-            width: 100%;
-            border-radius: 12px;
-            border: none;
+        .meta {
+            padding: 0.75rem 2rem;
+            font-size: 0.8rem; color: #666;
+            display: flex; justify-content: space-between;
         }
         .footer {
             text-align: center;
@@ -59,39 +61,47 @@
             border-top: 1px solid rgba(255,255,255,0.08);
         }
         .footer a {
-            display: inline-block;
-            padding: 0.6rem 1.5rem;
-            background: #6c63ff;
-            color: #fff;
-            text-decoration: none;
-            border-radius: 8px;
-            font-size: 0.9rem;
-            transition: background 0.2s;
+            display: inline-block; padding: 0.6rem 1.5rem;
+            background: var(--accent); color: #fff;
+            text-decoration: none; border-radius: 8px;
+            font-size: 0.9rem; transition: opacity 0.2s;
         }
-        .footer a:hover { background: #5a52d5; }
+        .footer a:hover { opacity: 0.85; }
     </style>
 </head>
-<body>
+<body class="theme-{{ theme }}">
     <div class="card">
         <div class="card-header">
-            <h1>Hey {{ receiver_name }} 💜</h1>
-            <p class="from">From {{ sender_name }}</p>
+            <h1>Someone sent you a song 💜</h1>
+            <p class="anon">This message is completely anonymous.</p>
         </div>
 
-        <div class="message-body">{{ message }}</div>
+        <div class="msg">{{ message }}</div>
 
-        <div class="embed-container">
-            {% if embed_url.contains("spotify") %}
-            <iframe src="{{ embed_url }}" height="352" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
-            {% else if embed_url.contains("youtube") %}
-            <iframe src="{{ embed_url }}" height="315" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
+        <div class="embed">
+            {% if platform == "spotify" %}
+            <iframe src="{{ embed_url }}" height="352"
+                    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                    loading="lazy"></iframe>
+            {% else if platform == "youtube" %}
+            <iframe src="{{ embed_url }}" height="315"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowfullscreen loading="lazy"></iframe>
             {% else %}
-            <p style="text-align:center;"><a href="{{ embed_url }}" target="_blank" rel="noopener" style="color:#6c63ff;">🎧 Listen to the song</a></p>
+            <p style="text-align:center;">
+                <a href="{{ embed_url }}" target="_blank" rel="noopener"
+                   style="color:var(--accent);">🎧 Listen to the song</a>
+            </p>
             {% endif %}
         </div>
 
+        <div class="meta">
+            <span>👁 {{ views }} view{% if views != 1 %}s{% endif %}</span>
+            <span>Sound of Us</span>
+        </div>
+
         <div class="footer">
-            <a href="/">Send your own song 🎶</a>
+            <a href="/">Send your own anonymous song 🎶</a>
         </div>
     </div>
 </body>

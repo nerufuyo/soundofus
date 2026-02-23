@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sound of Us — Send a Song</title>
+    <title>Sound of Us — Anonymous Song Messages</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎵</text></svg>">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -14,95 +15,112 @@
             display: flex;
             align-items: center;
             justify-content: center;
+            padding: 2rem 1rem;
         }
         .container {
             width: 100%;
-            max-width: 520px;
+            max-width: 540px;
             padding: 2.5rem;
             background: rgba(255,255,255,0.06);
             border-radius: 16px;
-            backdrop-filter: blur(12px);
+            backdrop-filter: blur(14px);
             border: 1px solid rgba(255,255,255,0.1);
         }
-        h1 {
-            text-align: center;
-            font-size: 2rem;
-            margin-bottom: 0.25rem;
-        }
+        h1 { text-align: center; font-size: 2rem; }
         .subtitle {
-            text-align: center;
-            color: #aaa;
-            margin-bottom: 2rem;
-            font-size: 0.95rem;
+            text-align: center; color: #aaa;
+            margin: 0.25rem 0 2rem; font-size: 0.95rem;
         }
         label {
-            display: block;
-            margin-bottom: 0.35rem;
-            font-size: 0.9rem;
-            color: #ccc;
+            display: block; margin-bottom: 0.3rem;
+            font-size: 0.9rem; color: #ccc;
         }
-        input, textarea {
-            width: 100%;
-            padding: 0.7rem 0.9rem;
-            margin-bottom: 1.25rem;
+        input, textarea, select {
+            width: 100%; padding: 0.7rem 0.9rem;
+            margin-bottom: 1.15rem;
             border: 1px solid rgba(255,255,255,0.15);
             border-radius: 8px;
             background: rgba(255,255,255,0.08);
-            color: #fff;
-            font-size: 0.95rem;
+            color: #fff; font-size: 0.95rem;
             font-family: inherit;
             transition: border-color 0.2s;
         }
-        input:focus, textarea:focus {
-            outline: none;
-            border-color: #6c63ff;
+        input:focus, textarea:focus, select:focus {
+            outline: none; border-color: #6c63ff;
         }
-        textarea { resize: vertical; min-height: 100px; }
-        .optional { font-size: 0.75rem; color: #888; }
-        .char-count { text-align: right; font-size: 0.75rem; color: #888; margin-top: -1rem; margin-bottom: 1rem; }
+        select option { background: #1a1a2e; color: #fff; }
+        textarea { resize: vertical; min-height: 110px; }
+        .hint { font-size: 0.75rem; color: #666; }
+        .char-count {
+            text-align: right; font-size: 0.75rem;
+            color: #888; margin-top: -0.8rem; margin-bottom: 1rem;
+        }
+        .row { display: flex; gap: 1rem; }
+        .row > div { flex: 1; }
         button {
-            display: block;
-            width: 100%;
-            padding: 0.85rem;
-            background: #6c63ff;
-            color: #fff;
-            border: none;
-            border-radius: 8px;
-            font-size: 1rem;
-            font-weight: 600;
-            cursor: pointer;
-            transition: background 0.2s;
+            display: block; width: 100%;
+            padding: 0.85rem; margin-top: 0.5rem;
+            background: #6c63ff; color: #fff;
+            border: none; border-radius: 8px;
+            font-size: 1rem; font-weight: 600;
+            cursor: pointer; transition: background 0.2s;
         }
         button:hover { background: #5a52d5; }
+        .footer {
+            text-align: center; margin-top: 1.5rem;
+            font-size: 0.8rem; color: #555;
+        }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>🎵 Sound of Us</h1>
-        <p class="subtitle">Dedicate a song to someone special.</p>
+        <p class="subtitle">Send an anonymous song message. No accounts. No tracking.</p>
 
         <form action="/create" method="POST">
-            <label for="sender_name">Your Name <span class="optional">(optional)</span></label>
-            <input type="text" id="sender_name" name="sender_name" maxlength="100" placeholder="e.g. Alex">
-
-            <label for="receiver_name">Their Name *</label>
-            <input type="text" id="receiver_name" name="receiver_name" maxlength="100" placeholder="e.g. Jordan" required>
-
             <label for="message">Your Message *</label>
-            <textarea id="message" name="message" maxlength="1000" placeholder="Write something beautiful…" required></textarea>
-            <div class="char-count"><span id="count">0</span>/1000</div>
+            <textarea id="message" name="message" maxlength="1000"
+                      placeholder="Write something from the heart…" required></textarea>
+            <div class="char-count"><span id="count">0</span> / 1000</div>
 
-            <label for="song_url">Song Link * <span class="optional">(Spotify or YouTube)</span></label>
-            <input type="url" id="song_url" name="song_url" placeholder="https://open.spotify.com/track/..." required>
+            <label for="song_url">Song Link * <span class="hint">(Spotify or YouTube)</span></label>
+            <input type="url" id="song_url" name="song_url"
+                   placeholder="https://open.spotify.com/track/..." required>
 
-            <button type="submit">Send the Song 🎶</button>
+            <div class="row">
+                <div>
+                    <label for="expiration">Expires After</label>
+                    <select id="expiration" name="expiration">
+                        <option value="none">Never</option>
+                        <option value="24h">24 hours</option>
+                        <option value="7d" selected>7 days</option>
+                        <option value="30d">30 days</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="theme">Theme</label>
+                    <select id="theme" name="theme">
+                        <option value="dark" selected>Dark</option>
+                        <option value="sunset">Sunset</option>
+                        <option value="ocean">Ocean</option>
+                        <option value="rose">Rose</option>
+                    </select>
+                </div>
+            </div>
+
+            <label for="password">Password <span class="hint">(optional — lock your message)</span></label>
+            <input type="password" id="password" name="password" placeholder="Leave blank for public">
+
+            <button type="submit">Create Anonymous Link 🔗</button>
         </form>
+
+        <div class="footer">100% anonymous · no accounts · no cookies</div>
     </div>
 
     <script>
         const ta = document.getElementById('message');
         const counter = document.getElementById('count');
-        ta.addEventListener('input', () => { counter.textContent = ta.value.length; });
+        ta.addEventListener('input', () => counter.textContent = ta.value.length);
     </script>
 </body>
 </html>
